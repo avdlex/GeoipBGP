@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ros-geo-bgp</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;margin:0;background:#0f1419;color:#e6e6e6}
+header{padding:12px 16px;background:#1a2129;border-bottom:1px solid #2a3441;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:16px;margin:0}
+main{max-width:820px;margin:0 auto;padding:16px}
+fieldset{border:1px solid #2a3441;border-radius:8px;margin:0 0 12px;padding:10px 12px}
+legend{padding:0 6px;color:#8ab4f8}
+label{display:block;margin:6px 0 2px;color:#b0bec5;font-size:12px}
+input[type=text],input[type=number],textarea{width:100%;background:#0b0f14;border:1px solid #2a3441;color:#e6e6e6;border-radius:6px;padding:7px 8px}
+textarea{min-height:70px;resize:vertical;font-family:ui-monospace,Consolas,monospace}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>div{flex:1;min-width:180px}
+button{background:#2a6df4;color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer;font-weight:600}
+button.sec{background:#2a3441}
+button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;gap:10px;margin:12px 0}
+.chk{display:flex;align-items:center;gap:6px;margin-top:8px}
+.status{font-size:12px;color:#8ab4f8}
+#log{background:#0b0f14;border:1px solid #2a3441;border-radius:6px;padding:8px;max-height:140px;overflow:auto;font:12px ui-monospace,Consolas,monospace;white-space:pre-wrap}
+.peer{border:1px dashed #2a3441;border-radius:6px;padding:8px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>ros-geo-bgp</h1><span class="status" id="status">…</span></header>
+<main>
+<form id="f">
+<fieldset><legend>Источник 1</legend>
+<label>URL GeoIP .dat</label><input type="text" name="s1_url">
+<label>Коды зон (через запятую)</label><input type="text" name="s1_codes" placeholder="RU, BY, KZ">
+<div class="chk"><input type="checkbox" name="s1_on" id="s1_on"><label for="s1_on">Включён</label></div>
+</fieldset>
+<fieldset><legend>Источник 2</legend>
+<label>URL GeoIP .dat</label><input type="text" name="s2_url">
+<label>Коды зон</label><input type="text" name="s2_codes" placeholder="GOOGLE, TELEGRAM">
+<div class="chk"><input type="checkbox" name="s2_on" id="s2_on"><label for="s2_on">Включён</label></div>
+</fieldset>
+<fieldset><legend>Источник 3</legend>
+<label>URL GeoIP .dat</label><input type="text" name="s3_url">
+<label>Коды зон</label><input type="text" name="s3_codes">
+<div class="chk"><input type="checkbox" name="s3_on" id="s3_on"><label for="s3_on">Включён</label></div>
+</fieldset>
+<fieldset><legend>Свои списки CIDR</legend>
+<label>URL (по одному на строку) или ручной ввод CIDR</label>
+<textarea name="cidrs" placeholder="https://community.antifilter.download/list/community.lst&#10;1.2.3.0/24"></textarea>
+</fieldset>
+<fieldset><legend>BGP</legend>
+<div class="row">
+<div><label>Next-Hop IP</label><input type="text" name="nexthop" placeholder="178.217.49.1"></div>
+<div><label>Local AS</label><input type="number" name="localas" value="64512"></div>
+<div><label>BGP Port</label><input type="number" name="bgpport" value="179"></div>
+<div><label>Router ID</label><input type="text" name="routerid" placeholder="10.255.255.252"></div>
+</div>
+</fieldset>
+<fieldset><legend>Пиры MikroTik</legend>
+<div id="peers"></div>
+<button type="button" class="sec" id="addpeer">+ пир</button>
+</fieldset>
+<div class="bar">
+<button type="submit">Сохранить и применить</button>
+<button type="button" class="sec" id="update">Обновить базы сейчас</button>
+</div>
+</form>
+<div id="log"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+function log(m){const e=$('#log');e.textContent+=m+"\n";e.scrollTop=e.scrollHeight}
+async function j(u,o){const r=await fetch(u,o);return r.json()}
+function peerRow(p={}){const d=document.createElement('div');d.className='peer';
+ d.innerHTML=`<div class="row"><div><label>Имя</label><input type="text" class="p_name" value="${p.name||''}"></div>
+ <div><label>Remote addr</label><input type="text" class="p_addr" value="${p.remote_addr||''}" placeholder="172.17.0.1"></div>
+ <div><label>Remote AS</label><input type="number" class="p_as" value="${p.remote_as||64512}"></div></div>`;
+ $('#peers').appendChild(d);return d}
+async function load(){const c=await j('/api/config');
+ for(let i=1;i<=3;i++){const s=c.sources[i-1]||{};$(`[name=s${i}_url]`).value=s.url||'';$(`[name=s${i}_codes]`).value=(s.codes||[]).join(', ');$(`#s${i}_on`).checked=!!s.enabled}
+ $('[name=cidrs]').value=(c.cidr_lists||[]).join('\n');
+ $('[name=nexthop]').value=c.nexthop||'';$('[name=localas]').value=c.local_as||64512;
+ $('[name=bgpport]').value=c.bgp_port||179;$('[name=routerid]').value=c.router_id||'';
+ $('#peers').innerHTML='';(c.peers||[]).forEach(peerRow);
+ $('#status').textContent='загружено';log('config loaded')}
+function collect(){const c={sources:[],cidr_lists:[],nexthop:$('[name=nexthop]').value.trim(),
+ local_as:+$('[name=localas]').value,bgp_port:+$('[name=bgpport]').value,router_id:$('[name=routerid]').value.trim(),peers:[]};
+ for(let i=1;i<=3;i++){c.sources.push({url:$(`[name=s${i}_url]`).value.trim(),codes:$(`[name=s${i}_codes]`).value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean),enabled:$(`#s${i}_on`).checked})}
+ c.cidr_lists=$('[name=cidrs]').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ document.querySelectorAll('.peer').forEach(d=>c.peers.push({name:d.querySelector('.p_name').value.trim(),remote_addr:d.querySelector('.p_addr').value.trim(),remote_as:+d.querySelector('.p_as').value}));
+ return c}
+$('#addpeer').onclick=()=>peerRow();
+$('#f').onsubmit=async e=>{e.preventDefault();const c=collect();log('saving…');await j('/api/config',{method:'POST',body:JSON.stringify(c)});log('saved & applied');load()};
+$('#update').onclick=async()=>{log('updating…');const r=await j('/api/update',{method:'POST'});log('updated: '+r.prefixes+' prefixes')};
+load();
+</script>
+</body>
+</html>

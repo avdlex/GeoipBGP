@@ -1,0 +1,14 @@
+# Binaries and build artifacts
+geo-bgp
+geo-bgp.exe
+*.tar
+*.tar.gz
+
+# Test / local data caches
+test_*.dat
+data/
+
+# IDE / agent workspace
+.gemini/
+.vscode/
+.idea/
