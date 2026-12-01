@@ -20,11 +20,15 @@
 
 ### Вариант А: Локальная сборка через Docker Buildx (для MikroTik и серверов)
 Выберите архитектуру вашего роутера:
-- **RB3011 / hAP ac² / ARM32:** `linux/arm/v7`
-- **RB5009 / hAP ax² / hAP ax³ / CCR2004 / ARM64:** `linux/arm64`
-- **CHR / x86_64:** `linux/amd64`
+- **ARMv5 (старые ARM-устройства):** `linux/arm/v5` (`latest-armv5`)
+- **RB3011 / hAP ac² / ARM32:** `linux/arm/v7` (`latest-arm`)
+- **RB5009 / hAP ax² / hAP ax³ / CCR2004 / ARM64:** `linux/arm64` (`latest-arm64`)
+- **CHR / x86_64:** `linux/amd64` (`latest-amd64`)
 
 ```bash
+# Пример для ARMv5
+docker buildx build --platform linux/arm/v5 -t geo-bgp:armv5 --output type=docker,dest=geo-bgp-armv5.tar .
+
 # Пример для ARM32 (RB3011 и т.п.)
 docker buildx build --platform linux/arm/v7 -t geo-bgp:armv7 --output type=docker,dest=geo-bgp-armv7.tar .
 
