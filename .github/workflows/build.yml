@@ -37,9 +37,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Lowercase repo name
+        run: echo "REPO_LC=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/${{ matrix.goarch }}
           push: true
-          tags: ghcr.io/${{ github.repository }}:latest-${{ matrix.goarch }}
+          tags: ghcr.io/${{ env.REPO_LC }}:latest-${{ matrix.goarch }}
